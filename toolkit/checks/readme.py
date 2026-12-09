@@ -67,8 +67,29 @@ REQUIRED_SECTIONS = {
 
 LOCALIZED_README_RE = re.compile(r"^README[._-][A-Za-z]{2,3}(?:[_-][A-Za-z0-9]+)?\.md$")
 EXPECTED_LOCALIZED_README_RE = re.compile(r"^README\.[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]+)?\.md$")
-CODE_BLOCK_RE = re.compile(r"```.*?```", re.DOTALL)
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 CJK_RE = re.compile(r"[\u3400-\u4DBF\u4E00-\u9FFF]")
+
+
+def prose_without_fenced_code(content: str) -> str:
+    """Skip top-level Markdown fences without hiding prose after their close."""
+    prose: list[str] = []
+    fence = ""
+    for line in content.splitlines():
+        if fence:
+            close = FENCE_CLOSE_RE.fullmatch(line)
+            if close and close[1][0] == fence[0] and len(close[1]) >= len(fence):
+                fence = ""
+            continue
+
+        start = FENCE_OPEN_RE.fullmatch(line)
+        # Backtick-fence info strings cannot contain backticks.
+        if start and (start[1][0] == "~" or "`" not in start[2]):
+            fence = start[1]
+        else:
+            prose.append(line)
+    return "\n".join(prose)
 
 
 def read_readme(directory: Path) -> tuple[str | None, list[str]]:
@@ -109,7 +130,7 @@ def validate_readme(directory: Path) -> tuple[list[str], list[str]]:
             f"(allowed: {allowed_hosts_display()}); {ADDITION_HINT}"
         )
 
-    readable_content = CODE_BLOCK_RE.sub("", content)
+    readable_content = prose_without_fenced_code(content)
     cjk_count = len(CJK_RE.findall(readable_content))
     if cjk_count:
         errors.append(
