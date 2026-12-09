@@ -4,9 +4,9 @@ Two things block: a source repository URL, and English prose. The English rule
 is enforced by counting CJK characters *outside* fenced code blocks, since
 sample payloads and test data legitimately contain them and blocking on those
 would push authors to delete useful examples. Localized text is not rejected,
-only relocated -- ``README.<locale>.md`` is the naming the Marketplace reads,
-and the near-miss forms (``README_zh.md``, ``README-ja.md``) are warned about
-rather than silently ignored.
+only relocated: put translations in ``readme/README_<locale>.md``, for example
+``readme/README_zh_Hans.md``. This check warns about certain misplaced files at
+the package root; it does not validate the full set of localized filenames.
 
 The four section checks are keyword sweeps, so they are warnings: a README can
 explain setup without ever using the word "setup". They exist to catch the
@@ -90,7 +90,10 @@ def validate_localized_readme_paths(directory: Path) -> list[str]:
         if path.name == "README.md":
             continue
         if LOCALIZED_README_RE.match(path.name) and not EXPECTED_LOCALIZED_README_RE.match(path.name):
-            warnings.append(f"localized README should use README.<locale>.md naming: {path.name}")
+            warnings.append(
+                f"localized README should be in readme/README_<locale>.md, "
+                f"for example readme/README_zh_Hans.md: {path.name}"
+            )
     return warnings
 
 
@@ -113,7 +116,8 @@ def validate_readme(directory: Path) -> tuple[list[str], list[str]]:
     cjk_count = len(CJK_RE.findall(readable_content))
     if cjk_count:
         errors.append(
-            "README.md primary content must be English; move localized content to README.<locale>.md "
+            "README.md primary content must be English; move localized content to "
+            "readme/README_<locale>.md, for example readme/README_zh_Hans.md "
             f"(found {cjk_count} CJK characters)"
         )
 
